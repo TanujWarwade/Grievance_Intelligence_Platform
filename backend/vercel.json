@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "name": "grievance-intelligence-api",
+  "builds": [
+    {
+      "src": "app/main.py",
+      "use": "@vercel/python",
+      "config": { "maxLambdaSize": "50mb" }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "app/main.py"
+    }
+  ],
+  "env": {
+    "ENVIRONMENT": "production",
+    "SECRET_KEY": "@secret_key",
+    "DATABASE_URL": "@database_url"
+  }
+}
