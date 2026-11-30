@@ -21,8 +21,8 @@ class Settings(BaseSettings):
     CLUSTER_MIN_SIZE: int = 3
     CORS_ORIGINS: str = (
         "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,"
-        "https://grievance-intelligence.vercel.app,"
-        "https://*.vercel.app"
+        "https://grievance-intelligence-frontend-seven.vercel.app,"
+        "https://grievance-intelligence.vercel.app"
     )
 
     model_config = SettingsConfigDict(
