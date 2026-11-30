@@ -18,15 +18,6 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       chunkSizeWarningLimit: 1000,
-      rollupOptions: {
-        output: {
-          manualChunks: {
-            vendor: ["react", "react-dom", "react-router-dom"],
-            charts: ["recharts"],
-            maps: ["leaflet", "react-leaflet"],
-          },
-        },
-      },
     },
   };
 });
