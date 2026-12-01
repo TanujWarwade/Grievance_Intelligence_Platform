@@ -12,8 +12,8 @@ import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
 export default function LoginPage() {
-  const [username, setUsername] = useState("state.nodal");
-  const [password, setPassword] = useState("MpGov@2026");
+  const [username, setUsername] = useState(import.meta.env.DEV ? "state.nodal" : "");
+  const [password, setPassword] = useState(import.meta.env.DEV ? "MpGov@2026" : "");
   const [demoAccounts, setDemoAccounts] = useState([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -50,8 +50,14 @@ export default function LoginPage() {
 
   const handleDemoSelect = async (acct) => {
     setUsername(acct.username);
-    setPassword(acct.demo_pass);
     setError("");
+    if (!acct.demo_pass) {
+      setPassword("");
+      const pwdInput = document.getElementById("login-password");
+      if (pwdInput) pwdInput.focus();
+      return;
+    }
+    setPassword(acct.demo_pass);
     setSubmitting(true);
     try {
       await login(acct.username, acct.demo_pass);

@@ -77,6 +77,7 @@ HINDI_CONCEPT_MAP = {
     "sadak": "road highway",
     "gaddhe": "potholes road",
     "naali": "drainage waterlogging",
+    "puliya": "culvert bridge road",
     # Healthcare
     "अस्पताल": "hospital clinic",
     "स्वास्थ्य": "health healthcare",
@@ -101,9 +102,14 @@ HINDI_CONCEPT_MAP = {
     "किताबें": "textbooks school",
     "कमरा": "classroom building",
     "school": "school classroom",
+    "skool": "school classroom",
     "shikshak": "teacher faculty",
+    "chhatravritti": "scholarship student school",
+    "kitabein": "textbooks school",
     # PDS / Ration
     "राशन": "ration pds food_grain",
+    "पीडीएस": "pds ration_shop fair_price_shop",
+    "दुकान": "ration_shop fair_price_shop",
     "कोटा": "ration_shop fair_price_shop",
     "डीलर": "ration_dealer fps",
     "गेहूं": "wheat grain ration",

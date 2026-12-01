@@ -1,6 +1,7 @@
 fastapi==0.141.1
 uvicorn==0.52.4
 sqlalchemy==2.0.52
+alembic>=1.14.0
 psycopg2-binary==2.9.10
 pydantic==2.13.4
 pydantic-settings==2.15.0
@@ -8,5 +9,6 @@ scikit-learn==1.8.0
 numpy==2.4.3
 python-dotenv==1.2.3
 redis>=5.2.0
+sentry-sdk>=2.20.0
 httpx==0.28.1
 pytest==9.1.1

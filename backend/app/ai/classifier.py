@@ -49,16 +49,19 @@ TRAINING_CORPUS = [
     ("108 ambulance delayed by over two hours for emergency maternity case", "Public Health & Family Welfare (Healthcare)", "Ambulance & Emergency Delay"),
     ("आपातकालीन 108 एम्बुलेंस समय पर अस्पताल नहीं पहुंची", "Public Health & Family Welfare (Healthcare)", "Ambulance & Emergency Delay"),
     ("Hospital ward sanitation poor and diagnostic lab X-ray machine out of order", "Public Health & Family Welfare (Healthcare)", "Facility & Equipment Breakdown"),
+    ("Maternity ward lacks nursing staff, oxygen supply and emergency doctor", "Public Health & Family Welfare (Healthcare)", "Doctor / Staff Shortage"),
     ("Aspatal me doctor nahi milte aur dawai bahar se leni padti hai", "Public Health & Family Welfare (Healthcare)", "Doctor / Staff Shortage"),
     ("Vaccination camp postponed twice in rural sub-centre without notice", "Public Health & Family Welfare (Healthcare)", "Medicine Stockout"),
     ("जिला अस्पताल में जांच उपकरण बंद हैं और मरीजों को लंबा इंतजार करना पड़ता है", "Public Health & Family Welfare (Healthcare)", "Facility & Equipment Breakdown"),
 
     # School Education
     ("Government middle school has only one teacher for four classes", "School Education", "Teacher Shortage"),
+    ("Single teacher managing four primary classes in government school", "School Education", "Teacher Shortage"),
     ("सरकारी स्कूल में शिक्षक अनुपस्थित रहते हैं और पद रिक्त हैं", "School Education", "Teacher Shortage"),
     ("Mid-day meal quality poor and delayed grain supply at primary school", "School Education", "Mid-Day Meal & Nutrition"),
     ("विद्यालय में मध्याह्न भोजन की गुणवत्ता बहुत खराब है", "School Education", "Mid-Day Meal & Nutrition"),
     ("Scholarship portal verification pending for over four months for students", "School Education", "Scholarship & Textbook Delay"),
+    ("Post-matric student scholarship KYC pending on education portal", "School Education", "Scholarship & Textbook Delay"),
     ("School building roof leaking during rain and classroom benches broken", "School Education", "School Infrastructure & Sanitation"),
     ("Skool me shikshak kam hain aur kitabein abhi tak nahi mili", "School Education", "Scholarship & Textbook Delay"),
     ("विद्यालय भवन की छत टपकती है और स्कूल शौचालय खराब है", "School Education", "School Infrastructure & Sanitation"),
@@ -73,6 +76,7 @@ TRAINING_CORPUS = [
     ("Rashan dukan par biometric machine kharab hai aur anaaj kam mil raha hai", "Food & Civil Supplies (PDS)", "Biometric / PoS Machine Failure"),
     ("सरकारी कोटा दुकान से पिछले दो माह से राशन नहीं मिला है", "Food & Civil Supplies (PDS)", "Shop Closure & Schedule Violation"),
     ("Eligible BPL family name missing after e-KYC verification at food office", "Food & Civil Supplies (PDS)", "Ration Card & KYC Pending"),
+    ("BPL family name missing from PDS portal and ration quota denied", "Food & Civil Supplies (PDS)", "Ration Card & KYC Pending"),
 ]
 
 
