@@ -35,6 +35,8 @@ TRAINING_CORPUS = [
     ("Deep potholes on main link road causing daily two-wheeler accidents", "Public Works (Roads)", "Road Potholes & Surface Damage"),
     ("सड़क पर बड़े गड्ढे और नाली जाम होने से जलभराव हो गया है", "Public Works (Roads)", "Waterlogging & Drainage"),
     ("Stormwater drain blocked, sewage overflowing onto residential street", "Public Works (Roads)", "Waterlogging & Drainage"),
+    ("Storm water drain cover broken and roadside gutter clogged on main road", "Public Works (Roads)", "Waterlogging & Drainage"),
+    ("बारिश में सड़क पर जलभराव और नालियां बंद होने से यातायात ठप है", "Public Works (Roads)", "Waterlogging & Drainage"),
     ("Culvert bridge approach road washed out during rain, school buses stuck", "Public Works (Roads)", "Culvert & Bridge Repair"),
     ("पुलिया क्षतिग्रस्त होने से मुख्य मार्ग बंद है", "Public Works (Roads)", "Culvert & Bridge Repair"),
     ("Sadak ke gaddhe aur tooti naali ki marammat mahino se nahi hui", "Public Works (Roads)", "Road Potholes & Surface Damage"),

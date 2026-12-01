@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "mp-grievance-intel-dev-secret-key-2026"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
 
-    DUPLICATE_SIMILARITY_THRESHOLD: float = 0.45
+    DUPLICATE_SIMILARITY_THRESHOLD: float = 0.38
     CLUSTER_MIN_SIZE: int = 3
     CORS_ORIGINS: str = (
         "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,"
