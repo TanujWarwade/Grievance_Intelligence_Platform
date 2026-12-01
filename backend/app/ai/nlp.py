@@ -1,6 +1,5 @@
 import re
 from collections import Counter
-from typing import Tuple
 
 # 16 major Madhya Pradesh districts with coordinates & regional metadata
 MP_DISTRICTS = {
@@ -141,7 +140,7 @@ STOPWORDS = {
     "aa", "diya", "jata", "jati", "redacted", "phone", "email", "id",
     "में", "का", "की", "के", "को", "से", "पर", "है", "हैं", "था", "थी", "थे", "और", "भी", "हो",
     "रहा", "रही", "रहे", "गया", "गई", "किया", "जा", "नहीं", "हमें", "हमारे", "यहाँ", "पिछले",
-    "आ", "रही", "हुई", "हुआ", "हूँ", "हैं", "दिनों", "दिन", "माह", "महीने",
+    "आ", "हुई", "हुआ", "हूँ", "दिनों", "दिन", "माह", "महीने",
 }
 
 URGENT_TERMS = {
@@ -215,7 +214,7 @@ def extract_keywords(text: str, top_k: int = 6) -> list[str]:
     return [word for word, _ in counts.most_common(top_k)]
 
 
-def analyze_sentiment(text: str) -> Tuple[str, float]:
+def analyze_sentiment(text: str) -> tuple[str, float]:
     norm = normalize_bilingual_text(text)
     tokens = set(norm.split())
     raw_lower = text.lower()

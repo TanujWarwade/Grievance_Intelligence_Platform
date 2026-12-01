@@ -74,9 +74,24 @@ export default function ComplaintsPage() {
   }, []);
 
   useEffect(() => {
-    fetchComplaints(page);
+    const timer = setTimeout(() => {
+      fetchComplaints(page);
+    }, 250);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [district, department, statusFilter, priority, repeatOnly, sortBy, sortDir, page]);
+  }, [q, district, department, statusFilter, priority, repeatOnly, sortBy, sortDir, page]);
+
+  useEffect(() => {
+    if (!selected && !showCreate) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setSelected(null);
+        setShowCreate(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selected, showCreate]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -93,7 +108,7 @@ export default function ComplaintsPage() {
       }));
       if (selected && selected.id === id) setSelected(updated);
     } catch (err) {
-      alert(err.message);
+      setError(err.message || "Failed to update status");
     }
   };
 
@@ -104,13 +119,14 @@ export default function ComplaintsPage() {
       setSelected(null);
       fetchComplaints(page);
     } catch (err) {
-      alert(err.message);
+      setError(err.message || "Failed to delete complaint");
     }
   };
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     setCreating(true);
+    setError("");
     try {
       const payload = {
         title: form.title,
@@ -133,7 +149,7 @@ export default function ComplaintsPage() {
       setPage(1);
       fetchComplaints(1);
     } catch (err) {
-      alert(err.message);
+      setError(err.message || "Failed to create complaint");
     } finally {
       setCreating(false);
     }
@@ -158,8 +174,12 @@ export default function ComplaintsPage() {
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                aria-label="Search grievances"
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search ID, Hindi/English description, district, ward, or category..."
                 className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy-700"
               />
@@ -186,6 +206,7 @@ export default function ComplaintsPage() {
         {/* Filter Row */}
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
           <select
+            aria-label="Filter by district"
             value={district}
             onChange={(e) => {
               setDistrict(e.target.value);
@@ -200,6 +221,7 @@ export default function ComplaintsPage() {
           </select>
 
           <select
+            aria-label="Filter by department"
             value={department}
             onChange={(e) => {
               setDepartment(e.target.value);
@@ -214,6 +236,7 @@ export default function ComplaintsPage() {
           </select>
 
           <select
+            aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
@@ -228,6 +251,7 @@ export default function ComplaintsPage() {
           </select>
 
           <select
+            aria-label="Filter by priority"
             value={priority}
             onChange={(e) => {
               setPriority(e.target.value);
@@ -297,7 +321,7 @@ export default function ComplaintsPage() {
             <tbody className="divide-y divide-slate-100 text-sm">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-slate-600">
                     Loading complaints...
                   </td>
                 </tr>
@@ -314,7 +338,7 @@ export default function ComplaintsPage() {
                       <span className="font-mono text-xs font-bold text-navy-900 block">
                         {item.complaint_code}
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400">{item.citizen_ref}</span>
+                      <span className="font-mono text-[10px] text-slate-600">{item.citizen_ref}</span>
                       {item.is_repeat && (
                         <span className="mt-1 inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
                           Repeat
@@ -349,6 +373,7 @@ export default function ComplaintsPage() {
                     <td className="py-3 px-4 align-top">
                       {permissions.can_edit_complaints ? (
                         <select
+                          aria-label={`Update status for ${item.complaint_code}`}
                           value={item.status}
                           onChange={(e) => handleStatusChange(item.id, e.target.value)}
                           className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-700"
@@ -524,7 +549,12 @@ export default function ComplaintsPage() {
 
       {/* Detail Inspector Modal */}
       {selected && (
-        <div className="fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Complaint details ${selected.complaint_code}`}
+          className="fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+        >
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden">
             <div className="px-6 py-4 bg-navy-900 text-white flex items-center justify-between">
               <div>
@@ -536,7 +566,12 @@ export default function ComplaintsPage() {
                 </div>
                 <h3 className="font-bold text-base mt-1">{selected.title}</h3>
               </div>
-              <button onClick={() => setSelected(null)} className="p-1 rounded-lg hover:bg-white/10">
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setSelected(null)}
+                className="p-1 rounded-lg hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -612,7 +647,7 @@ export default function ComplaintsPage() {
                     <Trash2 className="w-4 h-4" /> Delete Record (Admin)
                   </button>
                 ) : (
-                  <span className="text-xs text-slate-400">Audit logged view</span>
+                  <span className="text-xs text-slate-600">Audit logged view</span>
                 )}
                 <button
                   onClick={() => setSelected(null)}

@@ -1,6 +1,6 @@
 import json
-from app.models import Intervention, RootCauseCluster
 
+from app.models import Intervention, RootCauseCluster
 
 ROLE_BY_DEPARTMENT = {
     "Public Health Engineering (Drinking Water)": "Executive Engineer (PHE)",

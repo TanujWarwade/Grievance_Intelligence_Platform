@@ -1,5 +1,14 @@
 const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.VITE_API_URL || "";
 
+let metaCache = null;
+
+function buildQuery(params = {}) {
+  const qs = new URLSearchParams(
+    Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined)
+  ).toString();
+  return qs ? `?${qs}` : "";
+}
+
 export function getStoredToken() {
   return localStorage.getItem("mp_grievance_token");
 }
@@ -9,6 +18,7 @@ export function setStoredToken(token) {
     localStorage.setItem("mp_grievance_token", token);
   } else {
     localStorage.removeItem("mp_grievance_token");
+    metaCache = null;
   }
 }
 
@@ -55,31 +65,24 @@ export const api = {
   demoAccounts: () => request("/api/auth/demo-accounts"),
 
   // Analytics
-  getDashboard: (params = {}) => {
-    const qs = new URLSearchParams(
-      Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined)
-    ).toString();
-    return request(`/api/analytics/dashboard${qs ? `?${qs}` : ""}`);
-  },
+  getDashboard: (params = {}) => request(`/api/analytics/dashboard${buildQuery(params)}`),
   getDistrictAnalytics: (department = "") =>
-    request(`/api/analytics/districts${department ? `?department=${encodeURIComponent(department)}` : ""}`),
-  getPredictiveAnalytics: (params = {}) => {
-    const qs = new URLSearchParams(
-      Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined)
-    ).toString();
-    return request(`/api/analytics/predictive${qs ? `?${qs}` : ""}`);
-  },
+    request(`/api/analytics/districts${buildQuery({ department })}`),
+  getPredictiveAnalytics: (params = {}) => request(`/api/analytics/predictive${buildQuery(params)}`),
 
   // Complaints
-  getComplaintsMeta: () => request("/api/complaints/meta"),
-  getComplaints: (params = {}) => {
-    const qs = new URLSearchParams(
-      Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined)
-    ).toString();
-    return request(`/api/complaints${qs ? `?${qs}` : ""}`);
+  getComplaintsMeta: async () => {
+    if (metaCache) return metaCache;
+    const data = await request("/api/complaints/meta");
+    metaCache = data;
+    return data;
   },
-  createComplaint: (payload) =>
-    request("/api/complaints", { method: "POST", body: JSON.stringify(payload) }),
+  getComplaints: (params = {}) => request(`/api/complaints${buildQuery(params)}`),
+  createComplaint: async (payload) => {
+    const res = await request("/api/complaints", { method: "POST", body: JSON.stringify(payload) });
+    metaCache = null;
+    return res;
+  },
   updateComplaint: (id, payload) =>
     request(`/api/complaints/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
   deleteComplaint: (id) => request(`/api/complaints/${id}`, { method: "DELETE" }),
@@ -89,12 +92,7 @@ export const api = {
     request("/api/ai/analyze", { method: "POST", body: JSON.stringify(payload) }),
   checkDuplicates: (payload) =>
     request("/api/ai/duplicates", { method: "POST", body: JSON.stringify(payload) }),
-  getRootCauses: (params = {}) => {
-    const qs = new URLSearchParams(
-      Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined)
-    ).toString();
-    return request(`/api/ai/root-causes${qs ? `?${qs}` : ""}`);
-  },
+  getRootCauses: (params = {}) => request(`/api/ai/root-causes${buildQuery(params)}`),
   verifyCluster: (clusterId, verification_status) =>
     request(`/api/ai/root-causes/${clusterId}/verify`, {
       method: "PATCH",
@@ -103,12 +101,8 @@ export const api = {
   recomputeClusters: () => request("/api/ai/recompute", { method: "POST" }),
 
   // Interventions & Recommendations
-  getInterventions: (params = {}) => {
-    const qs = new URLSearchParams(
-      Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined)
-    ).toString();
-    return request(`/api/interventions${qs ? `?${qs}` : ""}`);
-  },
+  getInterventions: (params = {}) => request(`/api/interventions${buildQuery(params)}`),
+  getInterventionsSummary: () => request("/api/interventions/summary"),
   createIntervention: (payload) =>
     request("/api/interventions", { method: "POST", body: JSON.stringify(payload) }),
   updateIntervention: (id, payload) =>
@@ -116,12 +110,7 @@ export const api = {
   generateRecommendations: () => request("/api/interventions/generate", { method: "POST" }),
 
   // Governance & Reports
-  getAuditLogs: (params = {}) => {
-    const qs = new URLSearchParams(
-      Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined)
-    ).toString();
-    return request(`/api/governance/audit-logs${qs ? `?${qs}` : ""}`);
-  },
+  getAuditLogs: (params = {}) => request(`/api/governance/audit-logs${buildQuery(params)}`),
   getSettings: () => request("/api/governance/settings"),
   updateSetting: (key, value) =>
     request(`/api/governance/settings/${encodeURIComponent(key)}`, {

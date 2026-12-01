@@ -1,4 +1,5 @@
 import json
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -6,6 +7,7 @@ from app.ai.classifier import classifier_service
 from app.ai.nlp import analyze_sentiment, detect_language, extract_keywords
 from app.ai.root_cause import generate_root_cause_clusters
 from app.ai.similarity import find_similar_complaints
+from app.cache import invalidate_all_data_caches
 from app.config import settings
 from app.database import get_db
 from app.models import Complaint, RootCauseCluster, SystemSetting, User
@@ -16,9 +18,26 @@ from app.schemas import (
     DuplicateCheckRequest,
     RootCauseClusterOut,
 )
-from app.security import get_current_user, record_audit_log, require_roles, scrub_pii
+from app.security import (
+    get_current_user,
+    get_duplicate_threshold,
+    rate_limit_dependency,
+    record_audit_log,
+    require_roles,
+    scrub_pii,
+)
 
 router = APIRouter(prefix="/api/ai", tags=["AI Intelligence"])
+
+
+def _safe_json_list(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, list) else []
+    except json.JSONDecodeError:
+        return []
 
 
 def _cluster_to_out(cl: RootCauseCluster) -> RootCauseClusterOut:
@@ -29,13 +48,13 @@ def _cluster_to_out(cl: RootCauseCluster) -> RootCauseClusterOut:
         department=cl.department,
         category=cl.category,
         primary_district=cl.primary_district,
-        affected_districts=json.loads(cl.affected_districts_json or "[]"),
+        affected_districts=_safe_json_list(cl.affected_districts_json),
         complaint_count=cl.complaint_count,
         repeat_count=cl.repeat_count,
         confidence_score=cl.confidence_score,
         hypothesis_summary=cl.hypothesis_summary,
-        supporting_patterns=json.loads(cl.supporting_patterns_json or "[]"),
-        sample_complaint_codes=json.loads(cl.sample_complaint_codes_json or "[]"),
+        supporting_patterns=_safe_json_list(cl.supporting_patterns_json),
+        sample_complaint_codes=_safe_json_list(cl.sample_complaint_codes_json),
         suggested_intervention=cl.suggested_intervention,
         verification_status=cl.verification_status,
         is_ai_generated=cl.is_ai_generated,
@@ -54,14 +73,7 @@ def analyze_complaint_text(
     keywords = extract_keywords(scrubbed)
     pred = classifier_service.predict(scrubbed, sent_label)
 
-    threshold_setting = (
-        db.query(SystemSetting)
-        .filter(SystemSetting.key == "duplicate_similarity_threshold")
-        .first()
-    )
-    threshold = payload.similarity_threshold or (
-        float(threshold_setting.value) if threshold_setting else settings.DUPLICATE_SIMILARITY_THRESHOLD
-    )
+    threshold = get_duplicate_threshold(db, payload.similarity_threshold)
 
     existing = db.query(Complaint).all()
     is_dup, matches = find_similar_complaints(
@@ -159,22 +171,22 @@ def update_cluster_verification(
     return _cluster_to_out(cl)
 
 
-@router.post("/recompute")
+@router.post("/recompute", dependencies=[Depends(rate_limit_dependency("ai_recompute", 10, 60))])
 def recompute_ai_clusters(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["state_admin", "district_officer", "department_analyst"])),
 ):
     min_size_setting = db.query(SystemSetting).filter(SystemSetting.key == "cluster_min_size").first()
-    min_size = int(min_size_setting.value) if min_size_setting else settings.CLUSTER_MIN_SIZE
+    try:
+        min_size = int(min_size_setting.value) if min_size_setting else settings.CLUSTER_MIN_SIZE
+    except ValueError:
+        min_size = settings.CLUSTER_MIN_SIZE
+
+    db.query(Complaint).update({Complaint.cluster_id: None}, synchronize_session=False)
+    db.query(RootCauseCluster).delete(synchronize_session=False)
+    db.commit()
 
     all_complaints = db.query(Complaint).order_by(Complaint.id.asc()).all()
-    for comp in all_complaints:
-        comp.cluster_id = None
-    db.commit()
-
-    db.query(RootCauseCluster).delete()
-    db.commit()
-
     clusters, comp_to_cluster = generate_root_cause_clusters(all_complaints, min_cluster_size=min_size)
     db.add_all(clusters)
     db.commit()
@@ -185,6 +197,7 @@ def recompute_ai_clusters(
         if c_idx is not None and c_idx < len(persisted):
             comp.cluster_id = persisted[c_idx].id
     db.commit()
+    invalidate_all_data_caches()
 
     record_audit_log(
         db,

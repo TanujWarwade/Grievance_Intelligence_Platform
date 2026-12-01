@@ -90,6 +90,7 @@ export default function DistrictAnalyticsPage() {
           </div>
 
           <select
+            aria-label="Filter district analytics by department"
             value={department}
             onChange={(e) => {
               setDepartment(e.target.value);
@@ -142,26 +143,26 @@ export default function DistrictAnalyticsPage() {
 
               <div className="grid grid-cols-4 gap-2 text-center rounded-xl bg-slate-50 border border-slate-200 p-3">
                 <div>
-                  <p className="text-[10px] uppercase text-slate-500 font-semibold">Total</p>
+                  <p className="text-[10px] uppercase text-slate-600 font-semibold">Total</p>
                   <p className="text-lg font-bold text-navy-900 tabular-nums">
                     {selectedDistrict.total_complaints}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase text-slate-500 font-semibold">Pending</p>
-                  <p className="text-lg font-bold text-amber-600 tabular-nums">
+                  <p className="text-[10px] uppercase text-slate-600 font-semibold">Pending</p>
+                  <p className="text-lg font-bold text-amber-800 tabular-nums">
                     {selectedDistrict.pending_complaints}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase text-slate-500 font-semibold">Repeat</p>
-                  <p className="text-lg font-bold text-rose-600 tabular-nums">
+                  <p className="text-[10px] uppercase text-slate-600 font-semibold">Repeat</p>
+                  <p className="text-lg font-bold text-rose-700 tabular-nums">
                     {selectedDistrict.repeat_complaints}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase text-slate-500 font-semibold">Resolved</p>
-                  <p className="text-lg font-bold text-emerald-600 tabular-nums">
+                  <p className="text-[10px] uppercase text-slate-600 font-semibold">Resolved</p>
+                  <p className="text-lg font-bold text-emerald-800 tabular-nums">
                     {selectedDistrict.resolution_pct}%
                   </p>
                 </div>
@@ -248,7 +249,7 @@ export default function DistrictAnalyticsPage() {
                   <td className="py-2.5 px-4 font-bold text-navy-900">{d.district}</td>
                   <td className="py-2.5 px-4 text-slate-600">{d.region}</td>
                   <td className="py-2.5 px-4 font-mono font-semibold">{d.total_complaints}</td>
-                  <td className="py-2.5 px-4 font-mono text-rose-600 font-semibold">{d.repeat_rate_pct}%</td>
+                  <td className="py-2.5 px-4 font-mono text-rose-700 font-semibold">{d.repeat_rate_pct}%</td>
                   <td className="py-2.5 px-4 font-mono text-emerald-700 font-semibold">{d.resolution_pct}%</td>
                   <td className="py-2.5 px-4 text-slate-700">{d.dominant_department}</td>
                   <td className="py-2.5 px-4">

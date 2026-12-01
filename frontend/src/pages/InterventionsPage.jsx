@@ -22,6 +22,7 @@ export default function InterventionsPage() {
   const [impactNotes, setImpactNotes] = useState("");
   const [nextStatus, setNextStatus] = useState("In Progress");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const [showNew, setShowNew] = useState(false);
   const [newForm, setNewForm] = useState({
@@ -59,6 +60,15 @@ export default function InterventionsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!showNew) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setShowNew(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showNew]);
+
   const handleUpdate = async (e) => {
     e.preventDefault();
     if (!selected) return;
@@ -72,8 +82,9 @@ export default function InterventionsPage() {
       const updated = await api.updateIntervention(selected.id, payload);
       setInterventions((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
       selectItem(updated);
+      setError("");
     } catch (err) {
-      alert(err.message);
+      setError(err.message || "Failed to update intervention");
     } finally {
       setSaving(false);
     }
@@ -81,13 +92,14 @@ export default function InterventionsPage() {
 
   const handleCreateCustom = async (e) => {
     e.preventDefault();
+    setError("");
     try {
       const created = await api.createIntervention(newForm);
       setInterventions((prev) => [...prev, created]);
       selectItem(created);
       setShowNew(false);
     } catch (err) {
-      alert(err.message);
+      setError(err.message || "Failed to create intervention");
     }
   };
 
@@ -127,6 +139,12 @@ export default function InterventionsPage() {
         )}
       </div>
 
+      {error && (
+        <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs font-medium text-rose-700">
+          {error}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* Left List */}
         <div className="xl:col-span-5 bg-white rounded-xl border border-slate-200 shadow-card overflow-hidden">
@@ -152,7 +170,7 @@ export default function InterventionsPage() {
                     <StatusBadge value={item.status} />
                   </div>
                   <p className="text-sm font-bold text-slate-900 mt-1 line-clamp-1">{item.title}</p>
-                  <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  <p className="text-xs text-slate-600 mt-0.5 truncate">
                     {item.district} • {item.department}
                   </p>
                   <div className="mt-2 flex items-center justify-between text-[11px]">
@@ -246,8 +264,9 @@ export default function InterventionsPage() {
                 <p className="text-xs font-bold text-navy-900">Update Execution Status & Observed Trend</p>
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+                    <label htmlFor="iv-status" className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
                     <select
+                      id="iv-status"
                       disabled={!permissions.can_approve_interventions}
                       value={nextStatus}
                       onChange={(e) => setNextStatus(e.target.value)}
@@ -261,10 +280,11 @@ export default function InterventionsPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    <label htmlFor="iv-post-count" className="block text-xs font-semibold text-slate-600 mb-1">
                       Post-Intervention Complaints
                     </label>
                     <input
+                      id="iv-post-count"
                       type="number"
                       min="0"
                       disabled={!permissions.can_approve_interventions}
@@ -276,8 +296,9 @@ export default function InterventionsPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Field Impact Notes</label>
+                  <label htmlFor="iv-impact-notes" className="block text-xs font-semibold text-slate-600 mb-1">Field Impact Notes</label>
                   <textarea
+                    id="iv-impact-notes"
                     rows={2}
                     disabled={!permissions.can_approve_interventions}
                     value={impactNotes}
@@ -304,11 +325,21 @@ export default function InterventionsPage() {
 
       {/* Create Custom Modal */}
       {showNew && (
-        <div className="fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Log Custom Departmental Intervention"
+          className="fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+        >
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
             <div className="px-6 py-4 bg-navy-900 text-white flex items-center justify-between">
               <h3 className="font-bold text-base">Log Custom Departmental Intervention</h3>
-              <button onClick={() => setShowNew(false)} className="p-1 rounded-lg hover:bg-white/10">
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setShowNew(false)}
+                className="p-1 rounded-lg hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>

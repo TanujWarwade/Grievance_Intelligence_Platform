@@ -1,8 +1,7 @@
 import json
 import math
 import random
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import asc, desc, or_
@@ -11,11 +10,17 @@ from sqlalchemy.orm import Session
 from app.ai.classifier import classifier_service
 from app.ai.nlp import DEPARTMENTS, MP_DISTRICTS, analyze_sentiment, detect_language, extract_keywords
 from app.ai.similarity import find_similar_complaints
-from app.config import settings
+from app.cache import analytics_cache, invalidate_all_data_caches
 from app.database import get_db
-from app.models import Complaint, SystemSetting, User
+from app.models import Complaint, User
 from app.schemas import ComplaintCreate, ComplaintOut, ComplaintUpdate, PaginatedComplaints
-from app.security import get_current_user, record_audit_log, require_roles, scrub_pii
+from app.security import (
+    get_current_user,
+    get_duplicate_threshold,
+    record_audit_log,
+    require_roles,
+    scrub_pii,
+)
 
 router = APIRouter(prefix="/api/complaints", tags=["Complaints"])
 
@@ -58,28 +63,31 @@ def get_complaints_meta(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    categories = sorted(
-        {row[0] for row in db.query(Complaint.category).distinct().all() if row[0]}
-    )
-    return {
-        "districts": sorted(MP_DISTRICTS.keys()),
-        "departments": DEPARTMENTS,
-        "categories": categories,
-        "statuses": ["Pending", "In Progress", "Resolved", "Escalated"],
-        "priorities": ["Critical", "High", "Medium", "Low"],
-    }
+    def _load_meta():
+        categories = sorted(
+            {row[0] for row in db.query(Complaint.category).distinct().all() if row[0]}
+        )
+        return {
+            "districts": sorted(MP_DISTRICTS.keys()),
+            "departments": DEPARTMENTS,
+            "categories": categories,
+            "statuses": ["Pending", "In Progress", "Resolved", "Escalated"],
+            "priorities": ["Critical", "High", "Medium", "Low"],
+        }
+
+    return analytics_cache.get_or_set("complaints:meta", _load_meta)
 
 
 @router.get("", response_model=PaginatedComplaints)
 def list_complaints(
-    q: Optional[str] = Query(default=None),
-    district: Optional[str] = Query(default=None),
-    department: Optional[str] = Query(default=None),
-    category: Optional[str] = Query(default=None),
-    status_filter: Optional[str] = Query(default=None, alias="status"),
-    priority: Optional[str] = Query(default=None),
-    is_repeat: Optional[bool] = Query(default=None),
-    language: Optional[str] = Query(default=None),
+    q: str | None = Query(default=None),
+    district: str | None = Query(default=None),
+    department: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    priority: str | None = Query(default=None),
+    is_repeat: bool | None = Query(default=None),
+    language: str | None = Query(default=None),
     sort_by: str = Query(default="submitted_at"),
     sort_dir: str = Query(default="desc"),
     page: int = Query(default=1, ge=1),
@@ -178,13 +186,7 @@ def create_complaint(
     keywords = extract_keywords(combined_text)
     pred = classifier_service.predict(combined_text, sent_label)
 
-    # Read configured duplicate threshold
-    threshold_setting = (
-        db.query(SystemSetting)
-        .filter(SystemSetting.key == "duplicate_similarity_threshold")
-        .first()
-    )
-    threshold = float(threshold_setting.value) if threshold_setting else settings.DUPLICATE_SIMILARITY_THRESHOLD
+    threshold = get_duplicate_threshold(db)
 
     existing = db.query(Complaint).all()
     is_dup, matches = find_similar_complaints(
@@ -199,7 +201,7 @@ def create_complaint(
     next_num = (max_id[0] + 1) if max_id else 1
     code = f"MP-2026-{next_num:04d}"
     anon_ref = f"CIT-SYNTH-{random.randint(2000, 9999)}"
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(UTC).replace(tzinfo=None)
 
     comp = Complaint(
         complaint_code=code,
@@ -229,6 +231,7 @@ def create_complaint(
     db.add(comp)
     db.commit()
     db.refresh(comp)
+    invalidate_all_data_caches()
 
     record_audit_log(
         db,
@@ -270,13 +273,14 @@ def update_complaint(
             changes.append(f"{field}: {old_val} -> {val}")
 
     if update_data.get("status") == "Resolved" and comp.resolved_at is None:
-        comp.resolved_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        comp.resolved_at = datetime.now(UTC).replace(tzinfo=None)
     elif "status" in update_data and update_data["status"] != "Resolved":
         comp.resolved_at = None
 
-    comp.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    comp.updated_at = datetime.now(UTC).replace(tzinfo=None)
     db.commit()
     db.refresh(comp)
+    invalidate_all_data_caches()
 
     if changes:
         record_audit_log(
@@ -304,6 +308,7 @@ def delete_complaint(
     code = comp.complaint_code
     db.delete(comp)
     db.commit()
+    invalidate_all_data_caches()
 
     record_audit_log(
         db,

@@ -90,6 +90,7 @@ export default function RootCausePage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <select
+            aria-label="Filter root causes by department"
             value={department}
             onChange={(e) => {
               setDepartment(e.target.value);
@@ -104,6 +105,7 @@ export default function RootCausePage() {
           </select>
 
           <select
+            aria-label="Filter root causes by district"
             value={district}
             onChange={(e) => {
               setDistrict(e.target.value);
@@ -228,6 +230,7 @@ export default function RootCausePage() {
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                 {permissions.can_run_ai ? (
                   <select
+                    aria-label={`Verification status for ${cluster.cluster_code}`}
                     value={cluster.verification_status}
                     onChange={(e) => handleVerificationChange(cluster.id, e.target.value)}
                     className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700"
@@ -239,7 +242,7 @@ export default function RootCausePage() {
                     <option value="Verified by Officer">Verified by Officer</option>
                   </select>
                 ) : (
-                  <span className="text-[11px] text-slate-400">Read-only verification view</span>
+                  <span className="text-[11px] text-slate-600">Read-only verification view</span>
                 )}
 
                 <Link

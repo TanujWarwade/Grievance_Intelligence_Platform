@@ -1,22 +1,34 @@
+import logging
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, engine, ensure_indexes
 from app.routers import ai, analytics, auth, complaints, governance, interventions
 from app.seed import seed_database_if_empty
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("mp_grievance_api")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    ensure_indexes(engine)
     db = SessionLocal()
     try:
         seed_database_if_empty(db)
     finally:
         db.close()
+    logger.info("Application startup complete (env=%s)", settings.ENVIRONMENT)
+    if settings.ENVIRONMENT == "production" and "dev-secret" in settings.SECRET_KEY:
+        logger.warning("Default development SECRET_KEY detected in production environment; set SECRET_KEY env var.")
     yield
 
 
@@ -40,12 +52,23 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    return response
+
+
 @app.exception_handler(Exception)
-async def global_exception_handler(_: Request, exc: Exception):
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "An internal processing error occurred.", "error": str(exc)},
-    )
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    content = {"detail": "An internal processing error occurred."}
+    if settings.ENVIRONMENT != "production":
+        content["error"] = str(exc)
+    return JSONResponse(status_code=500, content=content)
 
 
 app.include_router(auth.router)

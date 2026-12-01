@@ -134,7 +134,11 @@ export default function MpDistrictMap({ districts, selectedDistrict, onSelectDis
   }, [districts, selectedDistrict, mode, onSelectDistrict]);
 
   return (
-    <div className="relative w-full h-[440px] rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+    <div
+      role="region"
+      aria-label="Interactive Madhya Pradesh district grievance map"
+      className="relative w-full h-[440px] rounded-xl overflow-hidden border border-slate-200 bg-slate-100"
+    >
       <div ref={mapRef} className="w-full h-full" />
       <div className="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur rounded-lg border border-slate-200 px-3 py-2 text-[11px] shadow-sm space-y-1">
         <p className="font-semibold text-navy-900">

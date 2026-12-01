@@ -8,6 +8,7 @@ from app.security import (
     ROLE_PERMISSIONS,
     create_access_token,
     get_current_user,
+    rate_limit_dependency,
     record_audit_log,
     verify_password,
 )
@@ -15,7 +16,11 @@ from app.security import (
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit_dependency("auth_login", 30, 60))],
+)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == payload.username.strip()).first()
     if not user or not verify_password(payload.password, user.hashed_password):

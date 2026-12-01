@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Any, Literal, Optional
-from pydantic import BaseModel, Field, field_validator
+from typing import Any, Literal
 
+from pydantic import BaseModel, Field, field_validator
 
 ALLOWED_STATUSES = ("Pending", "In Progress", "Resolved", "Escalated")
 ALLOWED_PRIORITIES = ("Critical", "High", "Medium", "Low")
@@ -19,8 +19,8 @@ class UserOut(BaseModel):
     full_name: str
     email: str
     role: str
-    assigned_district: Optional[str] = None
-    assigned_department: Optional[str] = None
+    assigned_district: str | None = None
+    assigned_department: str | None = None
     is_active: bool
 
 
@@ -35,22 +35,22 @@ class ComplaintCreate(BaseModel):
     description: str = Field(..., min_length=10, max_length=4000)
     district: str = Field(..., min_length=2, max_length=80)
     block_ward: str = Field(default="Urban Ward 1", max_length=120)
-    department: Optional[str] = Field(default=None, max_length=120)
-    category: Optional[str] = Field(default=None, max_length=120)
-    priority: Optional[Literal["Critical", "High", "Medium", "Low"]] = None
+    department: str | None = Field(default=None, max_length=120)
+    category: str | None = Field(default=None, max_length=120)
+    priority: Literal["Critical", "High", "Medium", "Low"] | None = None
     status: Literal["Pending", "In Progress", "Resolved", "Escalated"] = "Pending"
 
 
 class ComplaintUpdate(BaseModel):
-    title: Optional[str] = Field(default=None, min_length=5, max_length=200)
-    description: Optional[str] = Field(default=None, min_length=10, max_length=4000)
-    district: Optional[str] = Field(default=None, min_length=2, max_length=80)
-    block_ward: Optional[str] = Field(default=None, max_length=120)
-    department: Optional[str] = Field(default=None, max_length=120)
-    category: Optional[str] = Field(default=None, max_length=120)
-    status: Optional[Literal["Pending", "In Progress", "Resolved", "Escalated"]] = None
-    priority: Optional[Literal["Critical", "High", "Medium", "Low"]] = None
-    is_repeat: Optional[bool] = None
+    title: str | None = Field(default=None, min_length=5, max_length=200)
+    description: str | None = Field(default=None, min_length=10, max_length=4000)
+    district: str | None = Field(default=None, min_length=2, max_length=80)
+    block_ward: str | None = Field(default=None, max_length=120)
+    department: str | None = Field(default=None, max_length=120)
+    category: str | None = Field(default=None, max_length=120)
+    status: Literal["Pending", "In Progress", "Resolved", "Escalated"] | None = None
+    priority: Literal["Critical", "High", "Medium", "Low"] | None = None
+    is_repeat: bool | None = None
 
 
 class ComplaintOut(BaseModel):
@@ -67,17 +67,17 @@ class ComplaintOut(BaseModel):
     status: str
     priority: str
     is_repeat: bool
-    duplicate_of_code: Optional[str] = None
-    similarity_score: Optional[float] = None
+    duplicate_of_code: str | None = None
+    similarity_score: float | None = None
     sentiment_label: str
     sentiment_score: float
-    ai_predicted_department: Optional[str] = None
-    ai_predicted_category: Optional[str] = None
-    ai_confidence: Optional[float] = None
+    ai_predicted_department: str | None = None
+    ai_predicted_category: str | None = None
+    ai_confidence: float | None = None
     keywords: list[str] = []
-    cluster_id: Optional[int] = None
+    cluster_id: int | None = None
     submitted_at: datetime
-    resolved_at: Optional[datetime] = None
+    resolved_at: datetime | None = None
 
 
 class PaginatedComplaints(BaseModel):
@@ -90,8 +90,8 @@ class PaginatedComplaints(BaseModel):
 
 class AnalyzeRequest(BaseModel):
     text: str = Field(..., min_length=6, max_length=4000)
-    district: Optional[str] = Field(default=None, max_length=80)
-    similarity_threshold: Optional[float] = Field(default=None, ge=0.1, le=0.99)
+    district: str | None = Field(default=None, max_length=80)
+    similarity_threshold: float | None = Field(default=None, ge=0.1, le=0.99)
 
     @field_validator("text")
     @classmethod
@@ -132,7 +132,7 @@ class AnalyzeResponse(BaseModel):
 
 class DuplicateCheckRequest(BaseModel):
     text: str = Field(..., min_length=6, max_length=4000)
-    district: Optional[str] = None
+    district: str | None = None
     threshold: float = Field(default=0.42, ge=0.15, le=0.95)
     top_k: int = Field(default=5, ge=1, le=20)
 
@@ -169,7 +169,7 @@ class ClusterVerificationUpdate(BaseModel):
 
 
 class InterventionCreate(BaseModel):
-    cluster_id: Optional[int] = None
+    cluster_id: int | None = None
     title: str = Field(..., min_length=5, max_length=220)
     problem_statement: str = Field(..., min_length=10, max_length=2000)
     possible_root_cause: str = Field(..., min_length=10, max_length=2000)
@@ -181,16 +181,16 @@ class InterventionCreate(BaseModel):
 
 
 class InterventionUpdate(BaseModel):
-    status: Optional[Literal["Recommended", "Approved", "In Progress", "Completed", "Deferred"]] = None
-    post_intervention_complaints: Optional[int] = Field(default=None, ge=0)
-    impact_notes: Optional[str] = Field(default=None, max_length=2000)
-    assigned_officer_role: Optional[str] = Field(default=None, max_length=80)
+    status: Literal["Recommended", "Approved", "In Progress", "Completed", "Deferred"] | None = None
+    post_intervention_complaints: int | None = Field(default=None, ge=0)
+    impact_notes: str | None = Field(default=None, max_length=2000)
+    assigned_officer_role: str | None = Field(default=None, max_length=80)
 
 
 class InterventionOut(BaseModel):
     id: int
     intervention_code: str
-    cluster_id: Optional[int] = None
+    cluster_id: int | None = None
     title: str
     problem_statement: str
     possible_root_cause: str
@@ -203,10 +203,10 @@ class InterventionOut(BaseModel):
     ai_confidence: float
     is_ai_generated: bool
     baseline_monthly_complaints: int
-    post_intervention_complaints: Optional[int] = None
+    post_intervention_complaints: int | None = None
     impact_notes: str
     trend_series: list[dict[str, Any]]
-    approved_by: Optional[str] = None
+    approved_by: str | None = None
     created_at: datetime
     updated_at: datetime
 

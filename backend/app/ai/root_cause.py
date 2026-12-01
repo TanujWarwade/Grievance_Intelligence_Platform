@@ -1,5 +1,6 @@
 import json
 from collections import Counter, defaultdict
+
 import numpy as np
 from sklearn.cluster import AgglomerativeClustering
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -7,7 +8,6 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 from app.ai.nlp import normalize_bilingual_text
 from app.models import Complaint, RootCauseCluster
-
 
 ROOT_CAUSE_PLAYBOOK = {
     "Irregular Water Supply": (

@@ -65,6 +65,7 @@ export default function ReportsSettingsPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
+              aria-label="Filter export by district"
               value={exportDist}
               onChange={(e) => setExportDist(e.target.value)}
               className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
@@ -75,6 +76,7 @@ export default function ReportsSettingsPage() {
               ))}
             </select>
             <select
+              aria-label="Filter export by department"
               value={exportDept}
               onChange={(e) => setExportDept(e.target.value)}
               className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
@@ -139,6 +141,7 @@ export default function ReportsSettingsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <input
+                    aria-label={`Setting value for ${s.key}`}
                     disabled={!permissions.can_edit_settings}
                     value={draftValues[s.key] ?? s.value}
                     onChange={(e) => setDraftValues({ ...draftValues, [s.key]: e.target.value })}
@@ -176,7 +179,7 @@ export default function ReportsSettingsPage() {
             Audit logs are restricted to State Nodal Officers, District Collectors, and Governance Auditors.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} aria-label="Security and governance audit logs table" className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">

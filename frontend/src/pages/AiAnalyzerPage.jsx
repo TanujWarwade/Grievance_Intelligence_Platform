@@ -119,10 +119,11 @@ export default function AiAnalyzerPage() {
 
           <form onSubmit={handleAnalyze} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+              <label htmlFor="analyzer-text" className="block text-xs font-semibold text-slate-600 mb-1.5">
                 Complaint Text (Hindi Devanagari, English, or Hinglish)
               </label>
               <textarea
+                id="analyzer-text"
                 rows={6}
                 required
                 minLength={6}
@@ -135,10 +136,11 @@ export default function AiAnalyzerPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label htmlFor="analyzer-district" className="block text-xs font-semibold text-slate-600 mb-1">
                   District Context (Optional)
                 </label>
                 <select
+                  id="analyzer-district"
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -150,10 +152,11 @@ export default function AiAnalyzerPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label htmlFor="analyzer-threshold" className="block text-xs font-semibold text-slate-600 mb-1">
                   Duplicate Threshold: <span className="font-mono">{Math.round(threshold * 100)}%</span>
                 </label>
                 <input
+                  id="analyzer-threshold"
                   type="range"
                   min="0.25"
                   max="0.85"
@@ -306,7 +309,7 @@ export default function AiAnalyzerPage() {
                           >
                             {Math.round(m.similarity * 100)}%
                           </span>
-                          <p className="text-[10px] text-slate-400">Cosine Sim.</p>
+                          <p className="text-[10px] text-slate-600">Cosine Sim.</p>
                         </div>
                       </div>
                     ))}

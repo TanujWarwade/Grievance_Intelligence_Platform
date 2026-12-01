@@ -69,6 +69,7 @@ export default function PredictiveAnalyticsPage() {
 
         <div className="flex flex-wrap gap-2">
           <select
+            aria-label="Filter forecast by district"
             value={district}
             onChange={(e) => {
               setDistrict(e.target.value);
@@ -82,6 +83,7 @@ export default function PredictiveAnalyticsPage() {
             ))}
           </select>
           <select
+            aria-label="Filter forecast by department"
             value={department}
             onChange={(e) => {
               setDepartment(e.target.value);
@@ -112,7 +114,7 @@ export default function PredictiveAnalyticsPage() {
             <span className="inline-flex items-center gap-1.5 font-semibold text-navy-900">
               <span className="w-3 h-3 rounded bg-navy-900 inline-block" /> Confirmed Actual
             </span>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-amber-600">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800">
               <span className="w-3 h-3 rounded bg-amber-500 inline-block" /> AI Forecast
             </span>
           </div>
@@ -120,7 +122,7 @@ export default function PredictiveAnalyticsPage() {
 
         <div className="h-72">
           {loading ? (
-            <div className="h-full flex items-center justify-center text-sm text-slate-400">
+            <div className="h-full flex items-center justify-center text-sm text-slate-600">
               Computing predictive trends...
             </div>
           ) : (

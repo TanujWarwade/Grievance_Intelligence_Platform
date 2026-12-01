@@ -1,12 +1,13 @@
-from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
+from datetime import UTC, datetime
+
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.database import Base
 
 
 def utc_now():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 class User(Base):
@@ -76,12 +77,19 @@ class Complaint(Base):
     ai_predicted_category = Column(String(120), nullable=True)
     ai_confidence = Column(Float, nullable=True)
     keywords_json = Column(Text, nullable=False, default="[]")
-    cluster_id = Column(Integer, ForeignKey("root_cause_clusters.id"), nullable=True)
+    cluster_id = Column(Integer, ForeignKey("root_cause_clusters.id"), nullable=True, index=True)
     submitted_at = Column(DateTime, default=utc_now, nullable=False, index=True)
     resolved_at = Column(DateTime, nullable=True)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
     cluster = relationship("RootCauseCluster", back_populates="complaints")
+
+    __table_args__ = (
+        Index("ix_complaints_district_dept", "district", "department"),
+        Index("ix_complaints_status_priority", "status", "priority"),
+        Index("ix_complaints_dept_cat", "department", "category"),
+        Index("ix_complaints_district_status", "district", "status"),
+    )
 
 
 class Intervention(Base):
@@ -89,7 +97,7 @@ class Intervention(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     intervention_code = Column(String(32), unique=True, nullable=False, index=True)
-    cluster_id = Column(Integer, ForeignKey("root_cause_clusters.id"), nullable=True)
+    cluster_id = Column(Integer, ForeignKey("root_cause_clusters.id"), nullable=True, index=True)
     title = Column(String(220), nullable=False)
     problem_statement = Column(Text, nullable=False)
     possible_root_cause = Column(Text, nullable=False)

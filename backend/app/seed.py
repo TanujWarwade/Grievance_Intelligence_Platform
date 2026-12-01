@@ -1,15 +1,15 @@
 import json
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+
 from sqlalchemy.orm import Session
 
 from app.ai.classifier import classifier_service
 from app.ai.nlp import MP_DISTRICTS, analyze_sentiment, detect_language, extract_keywords
 from app.ai.recommender import build_interventions_from_clusters
 from app.ai.root_cause import generate_root_cause_clusters
-from app.models import AuditLog, Complaint, Intervention, RootCauseCluster, SystemSetting, User
+from app.models import AuditLog, Complaint, RootCauseCluster, SystemSetting, User
 from app.security import hash_password
-
 
 # Realistic synthetic grievance templates across 6 MP departments (English + Hindi + Hinglish)
 SCENARIO_TEMPLATES = [
@@ -248,7 +248,7 @@ def seed_database_if_empty(db: Session) -> None:
         return
 
     rng = random.Random(202611)
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(UTC).replace(tzinfo=None)
     district_names = list(MP_DISTRICTS.keys())
 
     # Generate 230 realistic synthetic complaints over the past 6 months (plus current month),

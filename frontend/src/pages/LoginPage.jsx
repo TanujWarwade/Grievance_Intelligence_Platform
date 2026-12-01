@@ -137,35 +137,39 @@ export default function LoginPage() {
           </p>
 
           {error && (
-            <div className="mt-4 rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+            <div role="alert" className="mt-4 rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700">
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label htmlFor="login-username" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                 Officer Username
               </label>
               <input
+                id="login-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
+                autoComplete="username"
                 className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy-700 focus:border-navy-700"
                 placeholder="e.g. state.nodal"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                 Password
               </label>
               <input
+                id="login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                autoComplete="current-password"
                 className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy-700 focus:border-navy-700"
                 placeholder="Enter password"
               />
@@ -187,7 +191,7 @@ export default function LoginPage() {
                 <UserCheck className="w-3.5 h-3.5 text-navy-700" />
                 Quick Role Demo Access
               </span>
-              <span className="text-[11px] text-slate-400">Click to sign in</span>
+              <span className="text-[11px] text-slate-600">Click to sign in</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {demoAccounts.map((acct) => (
@@ -201,8 +205,8 @@ export default function LoginPage() {
                   <p className="text-xs font-bold text-navy-900 group-hover:text-navy-700 truncate">
                     {acct.label}
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5 truncate">{acct.scope}</p>
-                  <p className="text-[10px] font-mono text-slate-400 mt-1">{acct.username}</p>
+                  <p className="text-[11px] text-slate-600 mt-0.5 truncate">{acct.scope}</p>
+                  <p className="text-[10px] font-mono text-slate-600 mt-1">{acct.username}</p>
                 </button>
               ))}
             </div>

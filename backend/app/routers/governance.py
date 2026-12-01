@@ -1,7 +1,6 @@
 import csv
 import io
 import json
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
@@ -9,14 +8,20 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import AuditLog, Complaint, Intervention, RootCauseCluster, SystemSetting, User
 from app.schemas import SettingUpdate
-from app.security import get_current_user, record_audit_log, require_roles
+from app.security import (
+    get_current_user,
+    rate_limit_dependency,
+    record_audit_log,
+    require_roles,
+    sanitize_csv_cell,
+)
 
 router = APIRouter(tags=["Governance & Reports"])
 
 
 @router.get("/api/governance/audit-logs")
 def list_audit_logs(
-    action: Optional[str] = Query(default=None),
+    action: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
     _: User = Depends(require_roles(["state_admin", "district_officer", "governance_auditor"])),
@@ -111,11 +116,14 @@ def update_setting(
     return {"key": setting.key, "value": setting.value, "description": setting.description}
 
 
-@router.get("/api/reports/export")
+@router.get(
+    "/api/reports/export",
+    dependencies=[Depends(rate_limit_dependency("report_export", 20, 60))],
+)
 def export_report(
     format: str = Query(default="csv", pattern="^(csv|json)$"),
-    district: Optional[str] = Query(default=None),
-    department: Optional[str] = Query(default=None),
+    district: str | None = Query(default=None),
+    department: str | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -186,16 +194,16 @@ def export_report(
     for c in rows:
         writer.writerow(
             [
-                c.complaint_code,
-                c.citizen_ref,
-                c.district,
-                c.block_ward,
-                c.department,
-                c.category,
-                c.status,
-                c.priority,
+                sanitize_csv_cell(c.complaint_code),
+                sanitize_csv_cell(c.citizen_ref),
+                sanitize_csv_cell(c.district),
+                sanitize_csv_cell(c.block_ward),
+                sanitize_csv_cell(c.department),
+                sanitize_csv_cell(c.category),
+                sanitize_csv_cell(c.status),
+                sanitize_csv_cell(c.priority),
                 "Yes" if c.is_repeat else "No",
-                c.sentiment_label,
+                sanitize_csv_cell(c.sentiment_label),
                 c.submitted_at.strftime("%Y-%m-%d %H:%M"),
             ]
         )

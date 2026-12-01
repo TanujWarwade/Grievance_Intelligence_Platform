@@ -1,11 +1,11 @@
 import json
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.ai.recommender import ROLE_BY_DEPARTMENT, build_interventions_from_clusters
+from app.cache import analytics_cache
 from app.database import get_db
 from app.models import Intervention, RootCauseCluster, User
 from app.schemas import InterventionCreate, InterventionOut, InterventionUpdate
@@ -44,11 +44,46 @@ def _to_out(item: Intervention) -> InterventionOut:
     )
 
 
+def compute_intervention_summary(db: Session) -> dict:
+    """Compute aggregate repeat-complaint reduction analytics across tracked interventions."""
+    items = db.query(Intervention).all()
+    tracked = [i for i in items if i.post_intervention_complaints is not None and i.baseline_monthly_complaints > 0]
+    total_baseline = sum(i.baseline_monthly_complaints for i in tracked)
+    total_post = sum(i.post_intervention_complaints for i in tracked if i.post_intervention_complaints is not None)
+    reduction_pct = (
+        round(((total_baseline - total_post) / total_baseline) * 100, 1) if total_baseline > 0 else 0.0
+    )
+    status_counts = {
+        "Recommended": sum(1 for i in items if i.status == "Recommended"),
+        "Approved": sum(1 for i in items if i.status == "Approved"),
+        "In Progress": sum(1 for i in items if i.status == "In Progress"),
+        "Completed": sum(1 for i in items if i.status == "Completed"),
+        "Deferred": sum(1 for i in items if i.status == "Deferred"),
+    }
+    return {
+        "total_interventions": len(items),
+        "tracked_with_post_metrics": len(tracked),
+        "total_baseline_complaints": total_baseline,
+        "total_post_intervention_complaints": total_post,
+        "net_complaint_reduction": max(0, total_baseline - total_post),
+        "avg_reduction_pct": reduction_pct,
+        "status_counts": status_counts,
+    }
+
+
+@router.get("/summary")
+def get_interventions_summary(
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    return compute_intervention_summary(db)
+
+
 @router.get("", response_model=list[InterventionOut])
 def list_interventions(
-    status_filter: Optional[str] = Query(default=None, alias="status"),
-    district: Optional[str] = Query(default=None),
-    department: Optional[str] = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    district: str | None = Query(default=None),
+    department: str | None = Query(default=None),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
@@ -101,6 +136,7 @@ def create_intervention(
     db.add(item)
     db.commit()
     db.refresh(item)
+    analytics_cache.invalidate_prefix("analytics:")
 
     record_audit_log(
         db,
@@ -150,9 +186,10 @@ def update_intervention(
         series.append({"period": label, "complaints": payload.post_intervention_complaints})
         item.trend_series_json = json.dumps(series[-8:])
 
-    item.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    item.updated_at = datetime.now(UTC).replace(tzinfo=None)
     db.commit()
     db.refresh(item)
+    analytics_cache.invalidate_prefix("analytics:")
 
     record_audit_log(
         db,
@@ -192,6 +229,7 @@ def generate_recommendations(
 
     db.add_all(generated)
     db.commit()
+    analytics_cache.invalidate_prefix("analytics:")
 
     record_audit_log(
         db,

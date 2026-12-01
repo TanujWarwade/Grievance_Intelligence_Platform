@@ -1,4 +1,4 @@
-from typing import Optional, Tuple
+
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -84,7 +84,7 @@ class GrievanceClassifier:
 
         self._fit_base_corpus()
 
-    def _fit_base_corpus(self, extra_samples: Optional[list[Tuple[str, str, str]]] = None) -> None:
+    def _fit_base_corpus(self, extra_samples: list[tuple[str, str, str]] | None = None) -> None:
         samples = list(TRAINING_CORPUS)
         if extra_samples:
             samples.extend(extra_samples)
@@ -99,7 +99,7 @@ class GrievanceClassifier:
         X_cat = self.cat_vectorizer.fit_transform(texts)
         self.cat_model.fit(X_cat, cats)
 
-    def retrain_with_records(self, records: list[Tuple[str, str, str]]) -> None:
+    def retrain_with_records(self, records: list[tuple[str, str, str]]) -> None:
         if records:
             self._fit_base_corpus(records[:300])
 
@@ -138,7 +138,7 @@ class GrievanceClassifier:
         classes = list(self.cat_model.classes_)
         best_cat_idx = int(np.argmax(cat_probs))
         if allowed_cats:
-            filtered = [(i, float(p)) for i, (c, p) in enumerate(zip(classes, cat_probs)) if c in allowed_cats]
+            filtered = [(i, float(p)) for i, (c, p) in enumerate(zip(classes, cat_probs, strict=True)) if c in allowed_cats]
             if filtered:
                 best_cat_idx = max(filtered, key=lambda x: x[1])[0]
         predicted_category = str(classes[best_cat_idx])

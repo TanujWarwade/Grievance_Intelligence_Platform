@@ -91,6 +91,7 @@ export default function DashboardPage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <select
+            aria-label="Filter dashboard by Madhya Pradesh district"
             value={district}
             onChange={(e) => handleFilterChange(e.target.value, department)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-navy-700"
@@ -104,6 +105,7 @@ export default function DashboardPage() {
           </select>
 
           <select
+            aria-label="Filter dashboard by government department"
             value={department}
             onChange={(e) => handleFilterChange(district, e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-navy-700"
@@ -127,7 +129,7 @@ export default function DashboardPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-700">
+        <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-700">
           {error}
         </div>
       )}
@@ -336,7 +338,11 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          <div className="flex-1 divide-y divide-slate-100 overflow-y-auto max-h-[290px] pr-1">
+          <div
+            tabIndex={0}
+            aria-label="High-priority issue alerts list"
+            className="flex-1 divide-y divide-slate-100 overflow-y-auto max-h-[290px] pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700 rounded-lg"
+          >
             {(data?.high_priority_alerts || []).length === 0 ? (
               <p className="text-sm text-slate-500 py-8 text-center">
                 No critical open alerts for the current filter.
@@ -370,6 +376,107 @@ export default function DashboardPage() {
                 </div>
               ))
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* Resolution Quality, Repeat-Location Hotspots & Intervention Impact */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div className="xl:col-span-5 bg-white rounded-xl border border-slate-200 shadow-card p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-navy-900">Resolution-Quality Intelligence</h3>
+              <p className="text-xs text-slate-500">
+                Composite score from turnaround hours, repeat recurrence &amp; escalations
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-navy-900 text-white">
+              {data?.resolution_quality?.quality_score ?? 0}/100
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+              <p className="text-[11px] text-slate-500 font-medium">Avg Turnaround</p>
+              <p className="text-sm font-bold text-navy-900 mt-0.5">
+                {data?.resolution_quality?.avg_resolution_hours ?? 0} hrs
+              </p>
+            </div>
+            <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+              <p className="text-[11px] text-slate-500 font-medium">Repeat Rate</p>
+              <p className="text-sm font-bold text-rose-700 mt-0.5">
+                {data?.resolution_quality?.repeat_recurrence_pct ?? 0}%
+              </p>
+            </div>
+            <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+              <p className="text-[11px] text-slate-500 font-medium">Escalations</p>
+              <p className="text-sm font-bold text-amber-700 mt-0.5">
+                {data?.resolution_quality?.escalation_pct ?? 0}%
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-emerald-50/70 border border-emerald-200 p-3 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-emerald-900">Preventive Intervention Reduction</p>
+              <p className="text-[11px] text-emerald-700">
+                {data?.intervention_impact?.tracked_with_post_metrics ?? 0} tracked actions •{" "}
+                {data?.intervention_impact?.net_complaint_reduction ?? 0} fewer repeat cases
+              </p>
+            </div>
+            <span className="text-base font-extrabold text-emerald-700">
+              -{data?.intervention_impact?.avg_reduction_pct ?? 0}%
+            </span>
+          </div>
+        </div>
+
+        <div className="xl:col-span-7 bg-white rounded-xl border border-slate-200 shadow-card p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h3 className="text-base font-bold text-navy-900">
+                Repeat-Location &amp; Service Hotspots
+              </h3>
+              <p className="text-xs text-slate-500">
+                Micro-locations (Block/Ward + Department) with highest recurring complaint density
+              </p>
+            </div>
+            <Link
+              to="/interventions"
+              className="text-xs font-semibold text-navy-700 hover:underline"
+            >
+              Track Interventions
+            </Link>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                  <th className="py-2 pr-3">Location (District / Ward)</th>
+                  <th className="py-2 pr-3">Service &amp; Category</th>
+                  <th className="py-2 pr-3 text-right">Total</th>
+                  <th className="py-2 text-right">Repeat</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {(data?.repeat_location_hotspots || []).slice(0, 5).map((spot, idx) => (
+                  <tr key={`${spot.district}-${spot.block_ward}-${idx}`}>
+                    <td className="py-2 pr-3 font-semibold text-navy-900">
+                      {spot.district} • <span className="font-normal text-slate-600">{spot.block_ward}</span>
+                    </td>
+                    <td className="py-2 pr-3 text-slate-700">
+                      {spot.category}
+                      <span className="block text-[10px] text-slate-500">{spot.department}</span>
+                    </td>
+                    <td className="py-2 pr-3 text-right font-semibold">{spot.total_complaints}</td>
+                    <td className="py-2 text-right">
+                      <span className="inline-flex px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-bold">
+                        {spot.repeat_complaints} ({spot.repeat_share_pct}%)
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

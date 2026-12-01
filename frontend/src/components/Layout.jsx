@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -73,6 +73,15 @@ export default function Layout({ children }) {
 
   const currentTitle = PAGE_TITLES[location.pathname] || "MP Grievance Intelligence";
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
+
   const handleLogout = () => {
     logout();
     navigate("/login");
@@ -105,7 +114,7 @@ export default function Layout({ children }) {
       </div>
 
       {/* Navigation Groups */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+      <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
             <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400/90">
@@ -121,7 +130,7 @@ export default function Layout({ children }) {
                     end={item.to === "/"}
                     onClick={() => setMobileOpen(false)}
                     className={({ isActive }) =>
-                      `group flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                      `group flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                         isActive
                           ? "bg-white/12 text-white shadow-sm border-l-[3px] border-amber-400 pl-[9px]"
                           : "text-slate-300 hover:text-white hover:bg-white/5"
@@ -173,6 +182,12 @@ export default function Layout({ children }) {
 
   return (
     <div className="min-h-screen flex bg-[#F4F6FA]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-amber-400 focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-navy-950 focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Desktop Fixed Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen z-30 shadow-xl">
         <SidebarContent />
@@ -198,8 +213,9 @@ export default function Layout({ children }) {
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-slate-200 text-navy-900 hover:bg-slate-50"
+              className="lg:hidden p-2 rounded-lg border border-slate-200 text-navy-900 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700"
               aria-label="Open navigation"
+              aria-expanded={mobileOpen}
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -239,7 +255,7 @@ export default function Layout({ children }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1600px] w-full mx-auto">
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1600px] w-full mx-auto focus:outline-none">
           {children}
         </main>
       </div>

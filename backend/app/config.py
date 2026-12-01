@@ -1,7 +1,6 @@
-import os
 from pathlib import Path
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
@@ -14,6 +13,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
 
     DATABASE_URL: str = f"sqlite:///{(DATA_DIR / 'grievance_intelligence.db').as_posix()}"
+    REDIS_URL: str = ""
     SECRET_KEY: str = "mp-grievance-intel-dev-secret-key-2026"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
 

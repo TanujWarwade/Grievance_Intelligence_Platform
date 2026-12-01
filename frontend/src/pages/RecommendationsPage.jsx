@@ -75,6 +75,7 @@ export default function RecommendationsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Filter recommendations by status"
             value={filterStatus}
             onChange={(e) => {
               setFilterStatus(e.target.value);
@@ -195,7 +196,7 @@ export default function RecommendationsPage() {
                     )}
                   </div>
                 ) : (
-                  <span className="text-[11px] text-slate-400">Approval restricted to Collector / Nodal Officer</span>
+                  <span className="text-[11px] text-slate-600">Approval restricted to Collector / Nodal Officer</span>
                 )}
               </div>
             </div>

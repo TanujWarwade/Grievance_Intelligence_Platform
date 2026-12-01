@@ -2,18 +2,25 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
+import os
 import re
 import time
-from typing import Iterable, Optional
+import uuid
+from collections import defaultdict, deque
+from collections.abc import Iterable
+from threading import Lock
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.cache import create_redis_client
 from app.config import settings
 from app.database import get_db
-from app.models import AuditLog, User
+from app.models import AuditLog, SystemSetting, User
 
+logger = logging.getLogger("mp_grievance_api.security")
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
@@ -57,18 +64,39 @@ ROLE_PERMISSIONS = {
 }
 
 
-def hash_password(password: str) -> str:
-    salt = "mp-grievance-salt-2026"
-    return hashlib.pbkdf2_hmac(
+_LEGACY_SALT = "mp-grievance-salt-2026"
+
+
+def hash_password(password: str, salt: str | None = None) -> str:
+    """Hash password with PBKDF2-HMAC-SHA256 using a per-user random salt."""
+    actual_salt = salt or os.urandom(16).hex()
+    digest = hashlib.pbkdf2_hmac(
         "sha256",
         password.encode("utf-8"),
-        salt.encode("utf-8"),
+        actual_salt.encode("utf-8"),
         120_000,
     ).hex()
+    return f"{actual_salt}${digest}"
 
 
 def verify_password(password: str, hashed_password: str) -> bool:
-    return hmac.compare_digest(hash_password(password), hashed_password)
+    """Verify password against salted hash (with backward compatibility for legacy seeded hashes)."""
+    if "$" in hashed_password:
+        salt, stored_digest = hashed_password.split("$", 1)
+        candidate = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            salt.encode("utf-8"),
+            120_000,
+        ).hex()
+        return hmac.compare_digest(candidate, stored_digest)
+    legacy = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        _LEGACY_SALT.encode("utf-8"),
+        120_000,
+    ).hex()
+    return hmac.compare_digest(legacy, hashed_password)
 
 
 def create_access_token(user: User) -> str:
@@ -110,7 +138,7 @@ def decode_access_token(token: str) -> dict:
 
 
 def get_current_user(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
     if credentials is None or not credentials.credentials:
@@ -160,13 +188,116 @@ def scrub_pii(text: str) -> tuple[str, bool]:
     return redacted, (n1 + n2 + n3) > 0
 
 
+def sanitize_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula injection characters (=, +, -, @, tab, CR) in CSV exports."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{text}"
+    return text
+
+
+def get_duplicate_threshold(db: Session, override: float | None = None) -> float:
+    """Read configured duplicate similarity threshold or return the override/default."""
+    if override is not None:
+        return float(override)
+    row = (
+        db.query(SystemSetting)
+        .filter(SystemSetting.key == "duplicate_similarity_threshold")
+        .first()
+    )
+    if row:
+        try:
+            return float(row.value)
+        except ValueError:
+            pass
+    return settings.DUPLICATE_SIMILARITY_THRESHOLD
+
+
+class SlidingWindowRateLimiter:
+    """Distributed Redis-backed sliding-window rate limiter with in-memory fallback."""
+
+    def __init__(self, use_redis: bool = True) -> None:
+        self._lock = Lock()
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._redis = create_redis_client() if use_redis else None
+
+    def set_redis_client(self, client) -> None:
+        with self._lock:
+            self._redis = client
+
+    def check(self, key: str, max_requests: int, window_seconds: int) -> None:
+        if self._redis is not None:
+            try:
+                now_ms = int(time.time() * 1000)
+                cutoff_ms = now_ms - window_seconds * 1000
+                redis_key = f"mp_rl:{key}"
+                pipe = self._redis.pipeline()
+                pipe.zremrangebyscore(redis_key, 0, cutoff_ms)
+                pipe.zcard(redis_key)
+                _, current_count = pipe.execute()
+                if int(current_count) >= max_requests:
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail="Rate limit exceeded. Please wait before retrying.",
+                    )
+                member = f"{now_ms}:{uuid.uuid4().hex[:8]}"
+                pipe2 = self._redis.pipeline()
+                pipe2.zadd(redis_key, {member: now_ms})
+                pipe2.expire(redis_key, window_seconds + 1)
+                pipe2.execute()
+                return
+            except HTTPException:
+                raise
+            except Exception as exc:
+                logger.warning("Redis rate limit failed (%s); falling back to in-memory limiter", exc)
+
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        with self._lock:
+            bucket = self._hits[key]
+            while bucket and bucket[0] < cutoff:
+                bucket.popleft()
+            if len(bucket) >= max_requests:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Rate limit exceeded. Please wait before retrying.",
+                )
+            bucket.append(now)
+
+    def reset(self) -> None:
+        if self._redis is not None:
+            try:
+                keys = list(self._redis.scan_iter(match="mp_rl:*", count=200))
+                if keys:
+                    self._redis.delete(*keys)
+            except Exception as exc:
+                logger.warning("Redis rate limit reset failed (%s)", exc)
+        with self._lock:
+            self._hits.clear()
+
+
+rate_limiter = SlidingWindowRateLimiter()
+
+
+def rate_limit_dependency(scope: str, max_requests: int, window_seconds: int):
+    def _dep(request: Request) -> None:
+        forwarded_for = request.headers.get("x-forwarded-for", "")
+        if forwarded_for:
+            client_host = forwarded_for.split(",")[0].strip()
+        else:
+            client_host = request.client.host if request.client else "unknown"
+        rate_limiter.check(f"{scope}:{client_host}", max_requests, window_seconds)
+
+    return _dep
+
+
 def record_audit_log(
     db: Session,
     actor_username: str,
     actor_role: str,
     action: str,
     resource_type: str,
-    resource_id: Optional[str],
+    resource_id: str | None,
     details: str,
 ) -> None:
     log = AuditLog(
