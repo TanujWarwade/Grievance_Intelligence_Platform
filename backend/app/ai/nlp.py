@@ -119,6 +119,9 @@ HINDI_CONCEPT_MAP = {
     "मशीन": "pos_machine biometric",
     "पर्ची": "ration_slip card",
     "राशनकार्ड": "ration_card eligibility",
+    "ई-केवाईसी": "ekyc kyc",
+    "केवाईसी": "ekyc kyc",
+    "लंबित": "pending delayed",
     "rashan": "ration pds",
     "kota": "ration_shop pds",
     # Urgency / repeat / general
