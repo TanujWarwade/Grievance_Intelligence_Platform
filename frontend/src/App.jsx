@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import ErrorBoundary from "./components/ErrorBoundary";
 import Layout from "./components/Layout";
 
 const LoginPage = lazy(() => import("./pages/LoginPage"));
@@ -51,22 +52,24 @@ function ProtectedLayout({ children }) {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Suspense fallback={<PageLoader />}>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/" element={<ProtectedLayout><DashboardPage /></ProtectedLayout>} />
-          <Route path="/complaints" element={<ProtectedLayout><ComplaintsPage /></ProtectedLayout>} />
-          <Route path="/analyzer" element={<ProtectedLayout><AiAnalyzerPage /></ProtectedLayout>} />
-          <Route path="/root-causes" element={<ProtectedLayout><RootCausePage /></ProtectedLayout>} />
-          <Route path="/districts" element={<ProtectedLayout><DistrictAnalyticsPage /></ProtectedLayout>} />
-          <Route path="/predictive" element={<ProtectedLayout><PredictiveAnalyticsPage /></ProtectedLayout>} />
-          <Route path="/recommendations" element={<ProtectedLayout><RecommendationsPage /></ProtectedLayout>} />
-          <Route path="/interventions" element={<ProtectedLayout><InterventionsPage /></ProtectedLayout>} />
-          <Route path="/reports-settings" element={<ProtectedLayout><ReportsSettingsPage /></ProtectedLayout>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={<ProtectedLayout><DashboardPage /></ProtectedLayout>} />
+            <Route path="/complaints" element={<ProtectedLayout><ComplaintsPage /></ProtectedLayout>} />
+            <Route path="/analyzer" element={<ProtectedLayout><AiAnalyzerPage /></ProtectedLayout>} />
+            <Route path="/root-causes" element={<ProtectedLayout><RootCausePage /></ProtectedLayout>} />
+            <Route path="/districts" element={<ProtectedLayout><DistrictAnalyticsPage /></ProtectedLayout>} />
+            <Route path="/predictive" element={<ProtectedLayout><PredictiveAnalyticsPage /></ProtectedLayout>} />
+            <Route path="/recommendations" element={<ProtectedLayout><RecommendationsPage /></ProtectedLayout>} />
+            <Route path="/interventions" element={<ProtectedLayout><InterventionsPage /></ProtectedLayout>} />
+            <Route path="/reports-settings" element={<ProtectedLayout><ReportsSettingsPage /></ProtectedLayout>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

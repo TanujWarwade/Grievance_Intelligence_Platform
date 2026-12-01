@@ -8,6 +8,7 @@ import StatCard from "../components/StatCard";
 import StatusBadge from "../components/StatusBadge";
 import AiDisclaimerBanner from "../components/AiDisclaimerBanner";
 import Layout from "../components/Layout";
+import ErrorBoundary from "../components/ErrorBoundary";
 import LoginPage from "../pages/LoginPage";
 import { AuthProvider } from "../context/AuthContext";
 import { api } from "../api/client";
@@ -85,5 +86,21 @@ describe("Core UI Components", () => {
     expect(screen.getByText("Skip to main content")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: /Primary navigation/i })).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
+  });
+
+  it("catches render errors in ErrorBoundary and renders an accessible alert", () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    function Bomb() {
+      throw new Error("Simulated widget crash");
+    }
+    render(
+      <ErrorBoundary>
+        <Bomb />
+      </ErrorBoundary>
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+    expect(screen.getByText("Simulated widget crash")).toBeInTheDocument();
+    consoleSpy.mockRestore();
   });
 });

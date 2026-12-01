@@ -241,8 +241,15 @@ export default function DistrictAnalyticsPage() {
               {geoData.districts.map((d) => (
                 <tr
                   key={d.district}
+                  tabIndex={0}
                   onClick={() => setSelectedDistrict(d)}
-                  className={`cursor-pointer hover:bg-indigo-50/40 ${
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedDistrict(d);
+                    }
+                  }}
+                  className={`cursor-pointer hover:bg-indigo-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700 ${
                     selectedDistrict?.district === d.district ? "bg-indigo-50/70" : ""
                   }`}
                 >

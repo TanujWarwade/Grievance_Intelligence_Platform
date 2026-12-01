@@ -1,6 +1,6 @@
-import React from "react";
+import React, { memo } from "react";
 
-export default function StatCard({ title, value, subtitle, icon: Icon, accent = "navy", badge }) {
+function StatCard({ title, value, subtitle, icon: Icon, accent = "navy", badge }) {
   const accentStyles = {
     navy: "bg-navy-900 text-white",
     emerald: "bg-emerald-50 text-emerald-700 border border-emerald-200",
@@ -33,3 +33,5 @@ export default function StatCard({ title, value, subtitle, icon: Icon, accent = 
     </div>
   );
 }
+
+export default memo(StatCard);

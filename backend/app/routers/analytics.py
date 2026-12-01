@@ -1,6 +1,7 @@
 from collections import Counter, defaultdict
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import case, desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.ai.forecasting import build_predictive_analytics
@@ -12,6 +13,58 @@ from app.routers.interventions import compute_intervention_summary
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
+
+
+def _apply_complaint_filters(query, district: str | None, department: str | None):
+    if district:
+        query = query.filter(Complaint.district == district)
+    if department:
+        query = query.filter(Complaint.department == department)
+    return query
+
+
+def _query_repeat_location_hotspots_sql(
+    db: Session, district: str | None = None, department: str | None = None, limit: int = 8
+) -> list[dict]:
+    """SQL GROUP BY aggregation for recurring micro-locations (district + block/ward + service)."""
+    q = db.query(
+        Complaint.district,
+        Complaint.block_ward,
+        Complaint.department,
+        Complaint.category,
+        func.count(Complaint.id).label("total"),
+        func.sum(case((Complaint.is_repeat.is_(True), 1), else_=0)).label("repeat_cnt"),
+        func.sum(case((Complaint.status != "Resolved", 1), else_=0)).label("open_cnt"),
+    )
+    q = _apply_complaint_filters(q, district, department)
+    rows = (
+        q.group_by(Complaint.district, Complaint.block_ward, Complaint.department, Complaint.category)
+        .having(
+            or_(
+                func.count(Complaint.id) >= 2,
+                func.sum(case((Complaint.is_repeat.is_(True), 1), else_=0)) >= 1,
+            )
+        )
+        .order_by(
+            desc(func.sum(case((Complaint.is_repeat.is_(True), 1), else_=0))),
+            desc(func.count(Complaint.id)),
+        )
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "district": r.district,
+            "block_ward": r.block_ward,
+            "department": r.department,
+            "category": r.category,
+            "total_complaints": int(r.total),
+            "repeat_complaints": int(r.repeat_cnt or 0),
+            "open_complaints": int(r.open_cnt or 0),
+            "repeat_share_pct": round(((r.repeat_cnt or 0) / r.total) * 100.0, 1) if r.total else 0.0,
+        }
+        for r in rows
+    ]
 
 
 def _compute_resolution_quality(complaints: list[Complaint]) -> dict:
@@ -134,89 +187,142 @@ def get_dashboard_analytics(
     cache_key = f"analytics:dashboard:{district or 'all'}:{department or 'all'}"
 
     def _compute():
-        query = db.query(
-            Complaint.id,
-            Complaint.complaint_code,
-            Complaint.title,
-            Complaint.district,
-            Complaint.block_ward,
-            Complaint.department,
-            Complaint.category,
-            Complaint.status,
-            Complaint.priority,
-            Complaint.is_repeat,
-            Complaint.submitted_at,
-            Complaint.resolved_at,
-        )
-        if district:
-            query = query.filter(Complaint.district == district)
-        if department:
-            query = query.filter(Complaint.department == department)
-        complaints = query.all()
+        # 1. SQL-level KPI aggregation
+        kpi_q = _apply_complaint_filters(
+            db.query(
+                func.count(Complaint.id).label("total"),
+                func.sum(case((Complaint.status == "Resolved", 1), else_=0)).label("resolved"),
+                func.sum(case((Complaint.status == "Pending", 1), else_=0)).label("strict_pending"),
+                func.sum(case((Complaint.status == "In Progress", 1), else_=0)).label("in_progress"),
+                func.sum(case((Complaint.status == "Escalated", 1), else_=0)).label("escalated"),
+                func.sum(case((Complaint.is_repeat.is_(True), 1), else_=0)).label("repeat"),
+            ),
+            district,
+            department,
+        ).one()
 
-        total = len(complaints)
-        resolved = sum(1 for c in complaints if c.status == "Resolved")
-        pending = sum(1 for c in complaints if c.status != "Resolved")
-        strict_pending = sum(1 for c in complaints if c.status == "Pending")
-        in_progress = sum(1 for c in complaints if c.status == "In Progress")
-        escalated = sum(1 for c in complaints if c.status == "Escalated")
-        repeat = sum(1 for c in complaints if c.is_repeat)
+        total = int(kpi_q.total or 0)
+        resolved = int(kpi_q.resolved or 0)
+        pending = total - resolved
+        strict_pending = int(kpi_q.strict_pending or 0)
+        in_progress = int(kpi_q.in_progress or 0)
+        escalated = int(kpi_q.escalated or 0)
+        repeat = int(kpi_q.repeat or 0)
         resolution_pct = round((resolved / total) * 100, 1) if total else 0.0
 
-        # District-wise stats
-        dist_map = defaultdict(lambda: {"total": 0, "resolved": 0, "pending": 0, "repeat": 0})
-        for c in complaints:
-            d = dist_map[c.district]
-            d["total"] += 1
-            if c.status == "Resolved":
-                d["resolved"] += 1
-            else:
-                d["pending"] += 1
-            if c.is_repeat:
-                d["repeat"] += 1
-
+        # 2. SQL GROUP BY district stats
+        dist_rows = (
+            _apply_complaint_filters(
+                db.query(
+                    Complaint.district,
+                    func.count(Complaint.id).label("total"),
+                    func.sum(case((Complaint.status == "Resolved", 1), else_=0)).label("resolved"),
+                    func.sum(case((Complaint.is_repeat.is_(True), 1), else_=0)).label("repeat"),
+                ),
+                district,
+                department,
+            )
+            .group_by(Complaint.district)
+            .order_by(desc(func.count(Complaint.id)))
+            .all()
+        )
         district_stats = [
             {
-                "district": name,
-                "total": vals["total"],
-                "resolved": vals["resolved"],
-                "pending": vals["pending"],
-                "repeat": vals["repeat"],
-                "resolution_pct": round((vals["resolved"] / vals["total"]) * 100, 1) if vals["total"] else 0.0,
+                "district": r.district,
+                "total": int(r.total),
+                "resolved": int(r.resolved or 0),
+                "pending": int(r.total) - int(r.resolved or 0),
+                "repeat": int(r.repeat or 0),
+                "resolution_pct": round(((r.resolved or 0) / r.total) * 100, 1) if r.total else 0.0,
             }
-            for name, vals in dist_map.items()
+            for r in dist_rows
         ]
-        district_stats.sort(key=lambda x: x["total"], reverse=True)
 
-        # Department-wise stats
-        dept_map = defaultdict(lambda: {"total": 0, "resolved": 0, "pending": 0, "repeat": 0})
-        for c in complaints:
-            d = dept_map[c.department]
-            d["total"] += 1
-            if c.status == "Resolved":
-                d["resolved"] += 1
-            else:
-                d["pending"] += 1
-            if c.is_repeat:
-                d["repeat"] += 1
-
+        # 3. SQL GROUP BY department stats
+        dept_rows = (
+            _apply_complaint_filters(
+                db.query(
+                    Complaint.department,
+                    func.count(Complaint.id).label("total"),
+                    func.sum(case((Complaint.status == "Resolved", 1), else_=0)).label("resolved"),
+                    func.sum(case((Complaint.is_repeat.is_(True), 1), else_=0)).label("repeat"),
+                ),
+                district,
+                department,
+            )
+            .group_by(Complaint.department)
+            .order_by(desc(func.count(Complaint.id)))
+            .all()
+        )
         department_stats = [
             {
-                "department": name,
-                "short_name": name.split("(")[-1].rstrip(")") if "(" in name else name,
-                "total": vals["total"],
-                "resolved": vals["resolved"],
-                "pending": vals["pending"],
-                "repeat": vals["repeat"],
-                "resolution_pct": round((vals["resolved"] / vals["total"]) * 100, 1) if vals["total"] else 0.0,
+                "department": r.department,
+                "short_name": r.department.split("(")[-1].rstrip(")") if "(" in r.department else r.department,
+                "total": int(r.total),
+                "resolved": int(r.resolved or 0),
+                "pending": int(r.total) - int(r.resolved or 0),
+                "repeat": int(r.repeat or 0),
+                "resolution_pct": round(((r.resolved or 0) / r.total) * 100, 1) if r.total else 0.0,
             }
-            for name, vals in dept_map.items()
+            for r in dept_rows
         ]
-        department_stats.sort(key=lambda x: x["total"], reverse=True)
 
-        # Monthly complaint trends
+        # 4. SQL LIMIT 8 high-priority open alerts
+        hp_rows = (
+            _apply_complaint_filters(
+                db.query(
+                    Complaint.id,
+                    Complaint.complaint_code,
+                    Complaint.title,
+                    Complaint.district,
+                    Complaint.department,
+                    Complaint.category,
+                    Complaint.priority,
+                    Complaint.status,
+                    Complaint.is_repeat,
+                    Complaint.submitted_at,
+                ).filter(
+                    Complaint.status != "Resolved",
+                    or_(Complaint.priority == "Critical", Complaint.status == "Escalated"),
+                ),
+                district,
+                department,
+            )
+            .order_by(desc(Complaint.submitted_at))
+            .limit(8)
+            .all()
+        )
+        high_priority_alerts = [
+            {
+                "id": c.id,
+                "complaint_code": c.complaint_code,
+                "title": c.title,
+                "district": c.district,
+                "department": c.department,
+                "category": c.category,
+                "priority": c.priority,
+                "status": c.status,
+                "is_repeat": c.is_repeat,
+                "submitted_at": c.submitted_at,
+            }
+            for c in hp_rows
+        ]
+
+        # 5. Lightweight 5-column projection for monthly trends & turnaround quality
+        ts_rows = _apply_complaint_filters(
+            db.query(
+                Complaint.department,
+                Complaint.status,
+                Complaint.is_repeat,
+                Complaint.submitted_at,
+                Complaint.resolved_at,
+            ),
+            district,
+            department,
+        ).all()
+
         month_map = defaultdict(lambda: {"total": 0, "resolved": 0, "repeat": 0, "pending": 0})
-        for c in complaints:
+        for c in ts_rows:
             m = c.submitted_at.strftime("%Y-%m")
             month_map[m]["total"] += 1
             if c.status == "Resolved":
@@ -237,29 +343,6 @@ def get_dashboard_analytics(
             for m in sorted(month_map.keys())
         ]
 
-        # High-priority issue alerts (Critical or Escalated unresolved complaints)
-        high_priority = [
-            c
-            for c in complaints
-            if c.status != "Resolved" and (c.priority == "Critical" or c.status == "Escalated")
-        ]
-        high_priority.sort(key=lambda c: c.submitted_at, reverse=True)
-        high_priority_alerts = [
-            {
-                "id": c.id,
-                "complaint_code": c.complaint_code,
-                "title": c.title,
-                "district": c.district,
-                "department": c.department,
-                "category": c.category,
-                "priority": c.priority,
-                "status": c.status,
-                "is_repeat": c.is_repeat,
-                "submitted_at": c.submitted_at,
-            }
-            for c in high_priority[:8]
-        ]
-
         return {
             "kpis": {
                 "total_complaints": total,
@@ -278,8 +361,8 @@ def get_dashboard_analytics(
             "department_stats": department_stats,
             "monthly_trends": monthly_trends,
             "high_priority_alerts": high_priority_alerts,
-            "resolution_quality": _compute_resolution_quality(complaints),
-            "repeat_location_hotspots": _compute_repeat_location_hotspots(complaints),
+            "resolution_quality": _compute_resolution_quality(ts_rows),
+            "repeat_location_hotspots": _query_repeat_location_hotspots_sql(db, district, department, limit=8),
             "intervention_impact": compute_intervention_summary(db),
         }
 

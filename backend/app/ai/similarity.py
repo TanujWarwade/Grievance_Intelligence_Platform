@@ -6,7 +6,19 @@ from app.ai.nlp import STOPWORDS, normalize_bilingual_text
 from app.cache import similarity_cache
 from app.models import Complaint
 
-_GENERIC_TOKENS = STOPWORDS | {"nagar", "mp", "causing", "severe"}
+_GENERIC_TOKENS = STOPWORDS | {
+    "nagar",
+    "mp",
+    "causing",
+    "severe",
+    "generated",
+    "despite",
+    "rural",
+    "clean",
+    "lacks",
+    "due",
+    "response",
+}
 
 
 def _content_tokens(norm_text: str) -> set[str]:
@@ -60,8 +72,8 @@ def find_similar_complaints(
         if exclude_code and comp.complaint_code == exclude_code:
             continue
         containment = (len(q_tokens & token_sets[idx]) / len(q_tokens)) if len(q_tokens) >= 2 else 0.0
-        if containment >= 0.35 and float(sim) >= 0.12:
-            adjusted_sim = 0.65 * float(sim) + 0.35 * containment
+        if containment >= 0.33 and float(sim) >= 0.08:
+            adjusted_sim = 0.55 * float(sim) + 0.45 * containment
         else:
             adjusted_sim = float(sim)
         # Mild regional boost if same district matches recurring local complaint

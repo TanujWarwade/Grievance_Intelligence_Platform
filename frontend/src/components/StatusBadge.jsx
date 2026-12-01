@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 
 const STATUS_MAP = {
   Resolved: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -18,7 +18,7 @@ const STATUS_MAP = {
   "AI Hypothesis - Requires Officer Verification": "bg-indigo-50 text-indigo-700 border-indigo-200",
 };
 
-export default function StatusBadge({ value }) {
+function StatusBadge({ value }) {
   const cls = STATUS_MAP[value] || "bg-slate-100 text-slate-700 border-slate-200";
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${cls}`}>
@@ -26,3 +26,5 @@ export default function StatusBadge({ value }) {
     </span>
   );
 }
+
+export default memo(StatusBadge);
