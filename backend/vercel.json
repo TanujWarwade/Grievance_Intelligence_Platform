@@ -1,6 +1,5 @@
 {
   "version": 2,
-  "name": "grievance-intelligence-api",
   "builds": [
     {
       "src": "app/main.py",
@@ -15,8 +14,6 @@
     }
   ],
   "env": {
-    "ENVIRONMENT": "production",
-    "SECRET_KEY": "mp-grievance-intel-prod-secret-2026",
-    "DATABASE_URL": "sqlite:////tmp/grievance_intelligence.db"
+    "ENVIRONMENT": "production"
   }
 }

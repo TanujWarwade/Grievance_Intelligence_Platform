@@ -5,14 +5,20 @@ from app.config import settings
 
 
 def _build_engine():
-    db_url = settings.DATABASE_URL
-    connect_args = {}
+    db_url = settings.effective_database_url
     if db_url.startswith("sqlite"):
-        connect_args = {"check_same_thread": False}
+        return create_engine(
+            db_url,
+            connect_args={"check_same_thread": False},
+            pool_pre_ping=True,
+            future=True,
+        )
     return create_engine(
         db_url,
-        connect_args=connect_args,
         pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=10,
+        pool_recycle=300,
         future=True,
     )
 

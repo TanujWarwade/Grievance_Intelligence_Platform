@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.cache import analytics_cache
 from app.config import settings
 from app.database import Base, SessionLocal, engine, ensure_indexes
 from app.routers import ai, analytics, auth, complaints, governance, interventions
@@ -81,10 +82,11 @@ app.include_router(governance.router)
 
 @app.get("/api/health")
 def health_check():
-    db_backend = "postgresql" if "postgres" in settings.DATABASE_URL else "sqlite"
+    db_backend = "postgresql" if "postgres" in settings.effective_database_url else "sqlite"
     return {
         "status": "ok",
         "service": settings.APP_NAME,
         "version": settings.APP_VERSION,
         "database_backend": db_backend,
+        "redis_connected": analytics_cache._redis is not None,
     }

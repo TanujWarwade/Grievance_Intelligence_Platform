@@ -21,8 +21,8 @@ def _json_default(obj: Any) -> Any:
 
 
 def create_redis_client(redis_url: str | None = None):
-    """Create a Redis client if REDIS_URL is configured and reachable; otherwise return None."""
-    url = (redis_url if redis_url is not None else settings.REDIS_URL).strip()
+    """Create a Redis client if REDIS_URL/KV_URL is configured and reachable; otherwise return None."""
+    url = (redis_url if redis_url is not None else settings.effective_redis_url).strip()
     if not url:
         return None
     try:

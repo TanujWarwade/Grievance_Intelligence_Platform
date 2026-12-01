@@ -13,7 +13,9 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
 
     DATABASE_URL: str = f"sqlite:///{(DATA_DIR / 'grievance_intelligence.db').as_posix()}"
+    POSTGRES_URL: str = ""
     REDIS_URL: str = ""
+    KV_URL: str = ""
     SECRET_KEY: str = "mp-grievance-intel-dev-secret-key-2026"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
 
@@ -30,6 +32,21 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @property
+    def effective_database_url(self) -> str:
+        url = self.POSTGRES_URL.strip() if self.POSTGRES_URL.strip() and "sqlite" in self.DATABASE_URL else self.DATABASE_URL
+        if self.ENVIRONMENT == "production" and "sqlite" in url and "/tmp/" not in url:
+            return "sqlite:////tmp/grievance_intelligence.db"
+        if url.startswith("postgres://"):
+            url = "postgresql+psycopg2://" + url[len("postgres://"):]
+        elif url.startswith("postgresql://") and "+psycopg2" not in url:
+            url = "postgresql+psycopg2://" + url[len("postgresql://"):]
+        return url
+
+    @property
+    def effective_redis_url(self) -> str:
+        return (self.REDIS_URL or self.KV_URL).strip()
 
     @property
     def cors_origin_list(self) -> list[str]:
